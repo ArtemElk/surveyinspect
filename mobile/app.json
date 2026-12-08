@@ -38,7 +38,8 @@
       ]
     ],
     "extra": {
-      "apiUrl": "https://api.109-69-18-106.sslip.io"
+      "apiUrl": "https://api.109-69-18-106.sslip.io",
+      "eas": {
+        "projectId": "093aaf88-b182-4733-b62d-e5280cf97d5c"
+      }
     }
-  }
-}
