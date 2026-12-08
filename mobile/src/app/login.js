@@ -19,7 +19,7 @@ export default function Login() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior="height">
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
           <View style={s.mark}><Text style={s.markT}>S</Text></View>
           <Text style={s.h1}>SurveyINSPECT</Text>

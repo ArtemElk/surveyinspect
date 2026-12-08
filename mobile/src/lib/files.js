@@ -34,6 +34,12 @@ export async function pickImages() {
   return Promise.all(r.assets.map(prepareImage));
 }
 
+/** Фото инспекции из галереи: сырые кадры с EXIF, чтобы впечатать дату съёмки. */
+export async function pickPhotoAssets() {
+  const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: 50, quality: 1, exif: true });
+  return r.canceled ? [] : r.assets;
+}
+
 export async function pickPdf() {
   const r = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*'], multiple: true, copyToCacheDirectory: true });
   if (r.canceled) return [];

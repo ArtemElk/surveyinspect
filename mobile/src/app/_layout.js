@@ -43,6 +43,7 @@ function Gate() {
       <Stack.Screen name="inspection/[id]" options={{ title: 'Инспекция' }} />
       <Stack.Screen name="settings" options={{ title: 'Профиль' }} />
       <Stack.Screen name="users" options={{ title: 'Пользователи' }} />
+      <Stack.Screen name="camera" options={{ headerShown: false, animation: 'fade' }} />
     </Stack>
   );
 }

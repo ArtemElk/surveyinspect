@@ -1,13 +1,16 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Linking, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { Image } from 'expo-image';
 import * as Notifications from 'expo-notifications';
 import { API_URL, api, fileSource } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { Button, C, ErrorText, Stamp } from '../../lib/ui';
 import { dayLong, stamp } from '../../lib/format';
-import { pickImages, pickPdf, takePhoto, uploadAll } from '../../lib/files';
+import { pickImages, pickPdf, pickPhotoAssets, uploadAll } from '../../lib/files';
+import { enqueue, retryFailed, useUploadQueue } from '../../lib/queue';
+import { exifDate, preparePhoto } from '../../lib/stamp';
 
 export default function Inspection() {
   const { id } = useLocalSearchParams();
@@ -19,6 +22,8 @@ export default function Inspection() {
   const [comment, setComment] = useState('');
   const [view, setView] = useState(null);
   const [showLog, setShowLog] = useState(false);
+  const headerHeight = useHeaderHeight();
+  const scroll = useRef(null);
 
   const load = useCallback(async () => {
     try { setIt(await api(`/inspections/${id}`)); setErr(''); } catch (e) { setErr(e.message); }
@@ -31,6 +36,8 @@ export default function Inspection() {
     });
     return () => sub.remove();
   }, [load, id]));
+
+  const queue = useUploadQueue(id, load);
 
   if (!it) {
     return <View style={s.center}>{err ? <><Text style={s.muted}>{err}</Text><Button kind="ghost" title="Повторить" onPress={load} style={{ marginTop: 12 }} /></> : <Text style={s.muted}>Загрузка…</Text>}</View>;
@@ -59,6 +66,14 @@ export default function Inspection() {
     } catch (e) { setUpl(''); setErr(e.message); }
   };
 
+  const addGalleryPhotos = async () => {
+    try {
+      const assets = await pickPhotoAssets();
+      if (!assets.length) return;
+      enqueue(id, 'photo', assets.map((a) => () => preparePhoto(a, exifDate(a.exif))));
+    } catch (e) { setErr(e.message); }
+  };
+
   const openFile = async (f) => {
     if (f.mime.startsWith('image/')) { setView(f); return; }
     try { const { path } = await api(`/files/${f.id}/link`); await Linking.openURL(API_URL + path); }
@@ -80,12 +95,12 @@ export default function Inspection() {
   const canPhoto = (it.status === 'work' || it.status === 'done') && (mine || isAdmin);
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg }} behavior="height">
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg }} behavior="padding" keyboardVerticalOffset={headerHeight}>
       <Stack.Screen options={{
         title: `Заявка №${it.id}`,
         headerRight: isAdmin ? () => <Pressable onPress={() => router.push({ pathname: '/edit', params: { id: it.id } })} hitSlop={8}><Text style={s.headBtn}>Изменить</Text></Pressable> : undefined,
       }} />
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={false} onRefresh={load} />} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scroll} contentContainerStyle={{ padding: 20, paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={false} onRefresh={load} />} keyboardShouldPersistTaps="handled">
         <Stamp status={it.status} />
         <Text style={s.h1}>{it.ka}</Text>
 
@@ -130,15 +145,22 @@ export default function Inspection() {
         <Text style={s.h2}>Фото инспекции <Text style={s.count}>{photos.length || ''}</Text></Text>
         {canPhoto ? (
           <View style={s.row}>
-            <Button title="Снять фото" onPress={addFiles('photo', takePhoto)} style={{ flex: 1 }} />
-            <Button kind="ghost" title="Из галереи" onPress={addFiles('photo', pickImages)} style={{ flex: 1 }} />
+            <Button title="Снять фото" onPress={() => router.push({ pathname: '/camera', params: { id: it.id } })} style={{ flex: 1 }} />
+            <Button kind="ghost" title="Из галереи" onPress={addGalleryPhotos} style={{ flex: 1 }} />
           </View>
         ) : it.status === 'new' ? <Text style={s.hint}>Фото груза и чек-листа — после «Взять в работу».</Text> : null}
-        {upl ? <Text style={[s.hint, { color: C.work }]}>{upl}</Text> : null}
+        {queue.pending ? <Text style={[s.hint, { color: C.work }]}>Загружается фото: {queue.pending}…</Text> : null}
+        {queue.failed ? (
+          <View style={[s.row, { alignItems: 'center', marginTop: 6 }]}>
+            <Text style={[s.hint, { color: C.danger, marginTop: 0, flex: 1 }]}>Не загрузилось: {queue.failed}{queue.error ? ` (${queue.error})` : ''}</Text>
+            <Button kind="ghost" title="Повторить" onPress={() => retryFailed(id)} style={s.small} />
+          </View>
+        ) : null}
         <Gallery files={photos} onOpen={openFile} onLong={deleteFile} />
 
         {/* Документы */}
         <Text style={s.h2}>Документы <Text style={s.count}>{docs.length || ''}</Text></Text>
+        {upl ? <Text style={[s.hint, { color: C.work }]}>{upl}</Text> : null}
         <View style={s.row}>
           <Button kind="ghost" title="+ Скрин" onPress={addFiles('doc', pickImages)} style={s.small} />
           <Button kind="ghost" title="+ PDF / файл" onPress={addFiles('doc', pickPdf)} style={s.small} />
@@ -154,7 +176,8 @@ export default function Inspection() {
           </View>
         )) : <Text style={s.hint}>Комментариев пока нет.</Text>}
         <View style={[s.row, { marginTop: 10, alignItems: 'flex-end' }]}>
-          <TextInput value={comment} onChangeText={setComment} placeholder="Комментарий" placeholderTextColor="#9AA1A9" multiline style={s.cInput} />
+          <TextInput value={comment} onChangeText={setComment} placeholder="Комментарий" placeholderTextColor="#9AA1A9" multiline style={s.cInput}
+            onFocus={() => setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 350)} />
           <Button title="Отпр." onPress={send} loading={busy === 'comment'} disabled={!comment.trim()} />
         </View>
 

@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Image } from 'expo-image';
 import { api } from '../lib/api';
@@ -16,6 +17,8 @@ export default function Edit() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState('');
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
+  const headerHeight = useHeaderHeight();
+  const scroll = useRef(null);
 
   useEffect(() => {
     if (!editing) return;
@@ -59,7 +62,8 @@ export default function Edit() {
   ]);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={headerHeight}>
+    <ScrollView ref={scroll} contentContainerStyle={{ padding: 20, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{ title: editing ? 'Изменить заявку' : 'Новая инспекция' }} />
       <Text style={s.label}>Дата</Text>
       <Pressable onPress={pickDate} style={s.date}><Text style={s.dateT}>{dayLong(f.date)}</Text><Text style={s.dateC}>Изменить</Text></Pressable>
@@ -94,6 +98,7 @@ export default function Edit() {
       {editing ? <Button kind="ghost" color={C.danger} title="Удалить заявку" onPress={remove} style={{ marginTop: 10 }} /> : null}
       {!editing ? <Text style={s.hint}>Эксперты получат уведомление о новой заявке.</Text> : null}
     </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 

@@ -8,12 +8,13 @@ import { useAuth } from '../lib/auth';
 import { C, STATUS, Stamp } from '../lib/ui';
 import { dayShort, today, weekday } from '../lib/format';
 
+// Эксперт видит только рабочие фильтры, админ — ещё и «Все»
 const FILTERS = [
   { k: 'active', t: 'Активные' },
   { k: 'mine', t: 'Мои' },
   { k: 'done', t: 'Выполнены' },
   { k: 'cancel', t: 'Отменены' },
-  { k: 'all', t: 'Все' },
+  { k: 'all', t: 'Все', admin: true },
 ];
 
 export default function List() {
@@ -73,7 +74,7 @@ export default function List() {
         <Stat n={counts?.today} label="Сегодня" />
       </View>
       <View style={s.chips}>
-        {FILTERS.map((f) => (
+        {FILTERS.filter((f) => !f.admin || isAdmin).map((f) => (
           <Pressable key={f.k} onPress={() => setFilter(f.k)} style={[s.chip, filter === f.k && s.chipOn]}>
             <Text style={[s.chipT, filter === f.k && { color: '#fff' }]}>{f.t}</Text>
           </Pressable>
