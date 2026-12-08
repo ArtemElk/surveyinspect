@@ -40,6 +40,7 @@ export async function api(path, { method = 'GET', body } = {}) {
 export async function uploadFile(inspectionId, kind, file) {
   const form = new FormData();
   form.append('kind', kind);
+  if (file.stamp) form.append('stamp', file.stamp); // дату на фото впечатает сервер
   form.append('files', { uri: file.uri, name: file.name, type: file.type });
   // Глобальный fetch в Expo не умеет отправлять файлы вида {uri, name, type},
   // поэтому загрузку делаем через XMLHttpRequest React Native — он это поддерживает.
