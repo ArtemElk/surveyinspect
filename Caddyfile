@@ -1,0 +1,7 @@
+# Замените api.example.ru на ваш домен (A-запись домена должна указывать на IP сервера)
+api.example.ru {
+	request_body {
+		max_size 200MB
+	}
+	reverse_proxy api:3000
+}

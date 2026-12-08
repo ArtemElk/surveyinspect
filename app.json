@@ -1,0 +1,61 @@
+{
+  "expo": {
+    "name": "SurveyINSPECT",
+    "slug": "surveyinspect",
+    "scheme": "surveyinspect",
+    "version": "1.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "platforms": [
+      "android"
+    ],
+    "android": {
+      "package": "ru.surveyinspect.app",
+      "versionCode": 2,
+      "adaptiveIcon": {
+        "backgroundColor": "#16181B",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "CAMERA",
+        "POST_NOTIFICATIONS"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "@react-native-community/datetimepicker",
+      "expo-image",
+      [
+        "expo-notifications",
+        {
+          "color": "#E2541C"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Камера нужна, чтобы фотографировать груз и чек-лист инспекции.",
+          "photosPermission": "Доступ к галерее нужен, чтобы прикрепить скрины документов.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": false
+        }
+      ]
+    ],
+    "extra": {
+      "apiUrl": "https://api.109-69-18-106.sslip.io",
+      "eas": {
+        "projectId": "093aaf88-b182-4733-b62d-e5280cf97d5c"
+      }
+    }
+  }
+}
