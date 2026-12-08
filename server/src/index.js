@@ -11,6 +11,7 @@ import { q, one, migrate } from './db.js';
 import { sign, requireAuth, requireAdmin, publicUser } from './auth.js';
 import { notify } from './push.js';
 import { pushFileToDisk, syncPending, diskEnabled } from './yadisk.js';
+import { stampFile, validStamp } from './stamp.js';
 
 for (const k of ['DATABASE_URL', 'JWT_SECRET']) {
   if (!process.env[k]) { console.error(`Не задана переменная ${k} (см. .env.example)`); process.exit(1); }
@@ -259,10 +260,16 @@ app.post('/inspections/:id/files', requireAuth, upload.array('files', 30), wrap(
   if (!cur) { files.forEach((f) => fs.rm(f.path, { force: true }, () => {})); return res.status(404).json({ error: 'Заявка не найдена' }); }
   if (!files.length) return res.status(400).json({ error: 'Нет файлов (допустимы фото и PDF)' });
   const ids = [];
+  const stamp = kind === 'photo' ? validStamp(req.body?.stamp) : null;
   for (const f of files) {
     const name = Buffer.from(f.originalname, 'latin1').toString('utf8');
+    let { mimetype, size } = f;
+    // Дата и время съёмки в правом нижнем углу фото
+    if (stamp && /^image\//.test(mimetype)) {
+      try { size = await stampFile(f.path, stamp); mimetype = 'image/jpeg'; } catch (e) { console.error('stamp:', e.message); }
+    }
     const r = await one(`INSERT INTO files (inspection_id, kind, original_name, mime, size, stored_name, uploaded_by)
-      VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`, [id, kind, name, f.mimetype, f.size, f.filename, req.user.id]);
+      VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`, [id, kind, name, mimetype, size, f.filename, req.user.id]);
     ids.push(r.id);
   }
   await logEvent(id, req.user.id, `${kind === 'doc' ? 'Документы' : 'Фото'}: +${files.length}`);
