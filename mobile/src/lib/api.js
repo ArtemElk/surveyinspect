@@ -41,17 +41,25 @@ export async function uploadFile(inspectionId, kind, file) {
   const form = new FormData();
   form.append('kind', kind);
   form.append('files', { uri: file.uri, name: file.name, type: file.type });
-  let res;
-  try {
-    res = await fetch(`${API_URL}/inspections/${inspectionId}/files`, {
-      method: 'POST',
-      headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
-      body: form,
-    });
-  } catch {
-    throw new ApiError('Нет связи с сервером');
-  }
-  return handle(res);
+  // Глобальный fetch в Expo не умеет отправлять файлы вида {uri, name, type},
+  // поэтому загрузку делаем через XMLHttpRequest React Native — он это поддерживает.
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${API_URL}/inspections/${inspectionId}/files`);
+    xhr.setRequestHeader('Accept', 'application/json');
+    xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.timeout = 120000;
+    xhr.onload = () => {
+      let body = null;
+      try { body = JSON.parse(xhr.responseText); } catch {}
+      if (xhr.status === 401 && token) onUnauthorized();
+      if (xhr.status >= 200 && xhr.status < 300) resolve(body);
+      else reject(new ApiError(body?.error || `Ошибка сервера (${xhr.status})`));
+    };
+    xhr.onerror = () => reject(new ApiError('Нет связи с сервером'));
+    xhr.ontimeout = () => reject(new ApiError('Сервер не ответил вовремя'));
+    xhr.send(form);
+  });
 }
 
 export const fileSource = (id) => ({ uri: `${API_URL}/files/${id}`, headers: { Authorization: `Bearer ${token}` } });
